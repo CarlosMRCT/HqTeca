@@ -6,6 +6,7 @@ test('TC-SHELL-01: shows the empty library', async ({ page }) => {
   await expect(page).toHaveTitle('Gibiteca');
   await expect(page.getByRole('heading', { level: 1, name: 'Gibiteca' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Sua biblioteca está vazia' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Abrir arquivo' })).toBeVisible();
 });
 
 test('TC-SHELL-02: Chromium reports no installability errors', async ({ page }) => {
@@ -21,28 +22,32 @@ test('TC-SHELL-02: Chromium reports no installability errors', async ({ page }) 
   expect(installabilityErrors.filter(({ errorId }) => errorId !== 'in-incognito')).toEqual([]);
 });
 
-test('TC-SHELL-03: opens offline after the first visit', async ({ page, context }) => {
-  await page.goto('/');
-  await page.evaluate(() => navigator.serviceWorker.ready);
+test.describe('with the service worker', () => {
+  test.use({ serviceWorkers: 'allow' });
 
-  await context.setOffline(true);
-  await page.reload();
+  test('TC-SHELL-03: opens offline after the first visit', async ({ page, context }) => {
+    await page.goto('/');
+    await page.evaluate(() => navigator.serviceWorker.ready);
 
-  await expect(page.getByRole('heading', { name: 'Sua biblioteca está vazia' })).toBeVisible();
-});
+    await context.setOffline(true);
+    await page.reload();
 
-test('TC-SHELL-04: the service worker caches only app files', async ({ page, baseURL }) => {
-  await page.goto('/');
-  await page.evaluate(() => navigator.serviceWorker.ready);
-
-  const cachedUrls = await page.evaluate(async () => {
-    const names = await caches.keys();
-    const requests = await Promise.all(
-      names.map(async (name) => (await caches.open(name)).keys()),
-    );
-    return requests.flat().map(({ url }) => url);
+    await expect(page.getByRole('heading', { name: 'Sua biblioteca está vazia' })).toBeVisible();
   });
 
-  expect(cachedUrls.length).toBeGreaterThan(0);
-  expect(cachedUrls.filter((url) => new URL(url).origin !== baseURL)).toEqual([]);
+  test('TC-SHELL-04: the service worker caches only app files', async ({ page, baseURL }) => {
+    await page.goto('/');
+    await page.evaluate(() => navigator.serviceWorker.ready);
+
+    const cachedUrls = await page.evaluate(async () => {
+      const names = await caches.keys();
+      const requests = await Promise.all(
+        names.map(async (name) => (await caches.open(name)).keys()),
+      );
+      return requests.flat().map(({ url }) => url);
+    });
+
+    expect(cachedUrls.length).toBeGreaterThan(0);
+    expect(cachedUrls.filter((url) => new URL(url).origin !== baseURL)).toEqual([]);
+  });
 });

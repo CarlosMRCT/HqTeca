@@ -13,6 +13,8 @@ export default defineConfig({
   use: {
     baseURL,
     locale: 'pt-BR',
+    // Keeps the service worker away from mocked responses. PWA tests opt in with test.use().
+    serviceWorkers: 'block',
     screenshot: 'only-on-failure',
     launchOptions: executablePath ? { executablePath } : {},
   },

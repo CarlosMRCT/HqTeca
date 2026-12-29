@@ -7,7 +7,7 @@ Leitor pessoal de HQs em CBZ. PWA para um único usuário (o dono), usado no And
 - vite-plugin-pwa (instalação e service worker), @zip.js/zip.js (ler CBZ, inclusive por partes), idb (IndexedDB).
 - Vitest para as regras. Não use Playwright no projeto: decisão do dono.
 - O dono não instala nem roda nada no computador dele: o app é usado pelo link publicado.
-- Sem backend. Google Identity Services (token model) e Drive API v3 por fetch, sem o SDK gapi.
+- Sem backend. Login do Google por redirecionamento na mesma aba (sem pop-up) e Drive API v3 por fetch, sem SDK.
 - Hospedagem estática na Vercel, plano Hobby.
 - Use a versão estável atual de cada pacote e confira a compatibilidade entre eles antes de instalar. Não adicione outras dependências sem justificar.
 
@@ -33,7 +33,7 @@ Leitor pessoal de HQs em CBZ. PWA para um único usuário (o dono), usado no And
 ## Regras
 - Uma HQ já baixada sempre abre sem internet e sem login. Falha do Google nunca bloqueia a leitura.
 - O app nunca altera nem apaga arquivos do Drive do dono. A única escrita permitida é o progresso, na appDataFolder.
-- Token do Google nunca vai para log, URL, IndexedDB ou repositório. O client secret não é usado e não pode ser commitado.
+- Token do Google nunca vai para log, IndexedDB ou repositório. Ele chega pelo endereço na volta do login e é apagado dali na hora. O client secret não é usado e não pode ser commitado.
 - O service worker guarda só os arquivos do app, nunca respostas do Google.
 - HQs têm centenas de MB: não carregue todas as páginas na memória. Mantenha a atual e as vizinhas, e libere as object URLs das demais.
 - Nenhuma HQ de terceiros no repositório. Os testes usam CBZ gerados por script.

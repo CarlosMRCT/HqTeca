@@ -3,12 +3,11 @@ import { findContinue, readFraction, recordPage } from '../core/progress';
 import { DriveError, OfflineError, listComics, type DriveFolder } from '../data/drive';
 import {
   AuthExpiredError,
-  ConnectError,
   authStatus,
   connect,
   disconnect,
   onAuthChange,
-  prepareSignIn,
+  type SignInResult,
 } from '../data/google-auth';
 import {
   addComic,
@@ -59,7 +58,7 @@ function describeError(error: unknown): string {
   if (error instanceof DOMException && error.name === 'QuotaExceededError') {
     return 'Não há espaço livre neste aparelho. Remova uma HQ da biblioteca e tente de novo.';
   }
-  if (error instanceof OfflineError || error instanceof DriveError || error instanceof ConnectError) return error.message;
+  if (error instanceof OfflineError || error instanceof DriveError) return error.message;
   if (error instanceof AuthExpiredError) return 'A conexão com o Google Drive expirou. Conecte de novo.';
   return 'Não foi possível guardar o arquivo neste aparelho. Tente de novo.';
 }
@@ -72,7 +71,7 @@ function searchable(text: string): string {
   return text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
 }
 
-export function createLibraryScreen(): Screen {
+export function createLibraryScreen(signIn?: SignInResult): Screen {
   setThemeColor('#ffd21f');
   document.title = 'HQteca';
 
@@ -142,8 +141,6 @@ export function createLibraryScreen(): Screen {
       return;
     }
     if (auth !== 'connected') {
-      // Loaded now so that the Google window opens right at the tap.
-      if (navigator.onLine) void prepareSignIn().catch(() => undefined);
       driveBar.replaceChildren(
         el(
           'p',
@@ -152,7 +149,7 @@ export function createLibraryScreen(): Screen {
             ? 'Google Drive pausado. As HQs baixadas continuam abrindo.'
             : 'Suas HQs do Google Drive podem aparecer aqui.',
         ),
-        button(auth === 'expired' ? 'Reconectar' : 'Conectar ao Google Drive', () => void connectDrive()),
+        button(auth === 'expired' ? 'Reconectar' : 'Conectar ao Google Drive', connect),
       );
       return;
     }
@@ -174,18 +171,6 @@ export function createLibraryScreen(): Screen {
         icon('more'),
       ),
     );
-  }
-
-  async function connectDrive(): Promise<void> {
-    status.replaceChildren();
-    try {
-      await connect();
-    } catch (error) {
-      showProblem(describeError(error));
-      return;
-    }
-    if (folder) await refreshDrive();
-    else await chooseFolder();
   }
 
   async function chooseFolder(): Promise<void> {
@@ -542,7 +527,12 @@ export function createLibraryScreen(): Screen {
     folder = await getFolder().catch(() => undefined);
     if (destroyed) return;
     renderDrive();
+    if (signIn && !signIn.connected) showProblem(signIn.problem);
     if (authStatus() !== 'connected') return;
+    if (signIn?.connected && !folder) {
+      await chooseFolder();
+      return;
+    }
     if (folder && Date.now() - lastRefresh > REFRESH_MS) await refreshDrive();
     else if (await syncProgress()) await render();
   }

@@ -1,41 +1,15 @@
 const CLIENT_ID: string = import.meta.env.VITE_GOOGLE_CLIENT_ID ?? '';
-const SCRIPT_URL = 'https://accounts.google.com/gsi/client';
+const SIGN_IN_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
+const REVOKE_URL = 'https://oauth2.googleapis.com/revoke';
 const SCOPES = [
   'https://www.googleapis.com/auth/drive.readonly',
   'https://www.googleapis.com/auth/drive.appdata',
 ];
 const TOKEN_KEY = 'hqteca.token';
 const LINKED_KEY = 'hqteca.drive-linked';
+const PENDING_KEY = 'hqteca.sign-in';
 /** Renews a little early, so a request does not start with a token about to end. */
 const EXPIRY_MARGIN_MS = 60_000;
-
-interface TokenResponse {
-  access_token?: string;
-  expires_in?: string | number;
-  scope?: string;
-  error?: string;
-}
-
-interface TokenClient {
-  requestAccessToken(): void;
-}
-
-interface GoogleOAuth {
-  initTokenClient(config: {
-    client_id: string;
-    scope: string;
-    prompt: string;
-    callback(response: TokenResponse): void;
-    error_callback(error: { type?: string }): void;
-  }): TokenClient;
-  revoke(token: string, done: () => void): void;
-}
-
-declare global {
-  interface Window {
-    google?: { accounts?: { oauth2?: GoogleOAuth } };
-  }
-}
 
 export type AuthStatus = 'unavailable' | 'disconnected' | 'expired' | 'connected';
 
@@ -47,8 +21,6 @@ export class AuthExpiredError extends Error {
   }
 }
 
-export class ConnectError extends Error {}
-
 interface Token {
   value: string;
   expiresAt: number;
@@ -56,9 +28,6 @@ interface Token {
 
 let token = readToken();
 let expiryTimer = 0;
-let script: Promise<GoogleOAuth> | undefined;
-/** Set once the script is loaded, so the window can open in the same instant as the tap. */
-let loaded: GoogleOAuth | undefined;
 const listeners = new Set<() => void>();
 
 /** Session storage only: the token survives a reload and is gone when the tab closes. */
@@ -130,81 +99,81 @@ export function dropToken(): void {
   if (token) setToken(undefined);
 }
 
-/** Loads the Google script ahead of the tap, because browsers block windows that open late. */
-export function prepareSignIn(): Promise<GoogleOAuth> {
-  script ??= new Promise<GoogleOAuth>((resolve, reject) => {
-    const tag = document.createElement('script');
-    tag.src = SCRIPT_URL;
-    tag.async = true;
-    tag.onload = () => {
-      const oauth = window.google?.accounts?.oauth2;
-      loaded = oauth;
-      if (oauth) resolve(oauth);
-      else reject(new Error('Google script without OAuth'));
-    };
-    tag.onerror = () => {
-      tag.remove();
-      reject(new Error('Google script did not load'));
-    };
-    document.head.append(tag);
-  }).catch((error: unknown) => {
-    script = undefined;
-    throw error;
-  });
-  return script;
+/** What the app was doing when it left for the Google page. */
+interface PendingSignIn {
+  state: string;
+  hash: string;
 }
 
-/** Opens the Google window. Must be called from a tap or click. */
-export async function connect(): Promise<void> {
-  if (!loaded) {
-    try {
-      await prepareSignIn();
-    } catch {
-      throw new ConnectError('O Google não respondeu. Confira a internet e tente de novo.');
-    }
-    // Too long after the tap, the browser would block the window.
-    if (navigator.userActivation && !navigator.userActivation.isActive) {
-      throw new ConnectError('O Google demorou para responder, mas já está pronto. Toque de novo para conectar.');
-    }
-  }
-  const oauth = loaded!;
-  const response = await new Promise<TokenResponse>((resolve, reject) => {
-    oauth
-      .initTokenClient({
-        client_id: CLIENT_ID,
-        scope: SCOPES.join(' '),
-        // Asks only what is missing, so that reconnecting takes as few taps as possible.
-        prompt: '',
-        callback: resolve,
-        error_callback: (error) => {
-          reject(
-            new ConnectError(
-              error.type === 'popup_failed_to_open'
-                ? 'O navegador bloqueou a janela do Google. Clique no aviso de pop-up bloqueado, na barra de endereço, permita para este site e tente de novo.'
-                : 'A janela do Google foi fechada antes do fim. Tente de novo.',
-            ),
-          );
-        },
-      })
-      .requestAccessToken();
+/**
+ * Goes to the Google page in this same tab, so that no window can be blocked. Google comes back to
+ * the app, where finishSignIn takes over.
+ */
+export function connect(): void {
+  const pending: PendingSignIn = { state: crypto.randomUUID(), hash: location.hash };
+  sessionStorage.setItem(PENDING_KEY, JSON.stringify(pending));
+  const params = new URLSearchParams({
+    client_id: CLIENT_ID,
+    // Must be identical to the address registered at Google, which has no final slash.
+    redirect_uri: location.origin,
+    response_type: 'token',
+    scope: SCOPES.join(' '),
+    state: pending.state,
   });
-  if (!response.access_token) {
-    throw new ConnectError(`O Google recusou a conexão (${response.error ?? 'sem motivo informado'}).`);
+  location.assign(`${SIGN_IN_URL}?${params}`);
+}
+
+export type SignInResult = { connected: true } | { connected: false; problem: string };
+
+/**
+ * Reads the answer of Google from the address and cleans it at once, so the token does not stay in
+ * the history. Must run before any screen reads the address. Returns undefined on a normal opening.
+ */
+export function finishSignIn(): SignInResult | undefined {
+  const answer = new URLSearchParams(location.hash.slice(1));
+  if (!answer.has('state') || !(answer.has('access_token') || answer.has('error'))) return undefined;
+
+  let pending: PendingSignIn | null = null;
+  try {
+    pending = JSON.parse(sessionStorage.getItem(PENDING_KEY) ?? 'null') as PendingSignIn | null;
+    sessionStorage.removeItem(PENDING_KEY);
+  } catch {
+    // Treated below as an answer that was not asked for.
   }
-  const granted = (response.scope ?? '').split(' ');
-  if (!SCOPES.every((scope) => granted.includes(scope))) {
-    throw new ConnectError('Faltou uma permissão. Conecte de novo e deixe todas as opções marcadas na janela do Google.');
+  history.replaceState(null, '', location.pathname + (pending?.hash ?? ''));
+
+  const fail = (problem: string): SignInResult => ({ connected: false, problem });
+  if (!pending || pending.state !== answer.get('state')) {
+    return fail('A conexão com o Google não foi concluída. Tente de novo.');
+  }
+  const value = answer.get('access_token');
+  if (!value) {
+    return answer.get('error') === 'access_denied'
+      ? fail('A conexão foi cancelada na página do Google.')
+      : fail(`O Google recusou a conexão (${answer.get('error')}).`);
+  }
+  const granted = answer.get('scope')?.split(' ');
+  if (granted && !SCOPES.every((scope) => granted.includes(scope))) {
+    return fail('Faltou uma permissão. Conecte de novo e deixe todas as opções marcadas na página do Google.');
   }
   setLinked(true);
   setToken({
-    value: response.access_token,
-    expiresAt: Date.now() + Number(response.expires_in ?? 3600) * 1000 - EXPIRY_MARGIN_MS,
+    value,
+    expiresAt: Date.now() + (Number(answer.get('expires_in')) || 3600) * 1000 - EXPIRY_MARGIN_MS,
   });
+  return { connected: true };
 }
 
 /** Withdraws the permission given to the app and forgets the connection on this device. */
 export function disconnect(): void {
-  if (token) window.google?.accounts?.oauth2?.revoke(token.value, () => undefined);
+  if (token) {
+    // The answer cannot be read from another site, but the request arrives.
+    void fetch(REVOKE_URL, {
+      method: 'POST',
+      mode: 'no-cors',
+      body: new URLSearchParams({ token: token.value }),
+    }).catch(() => undefined);
+  }
   setLinked(false);
   setToken(undefined);
 }

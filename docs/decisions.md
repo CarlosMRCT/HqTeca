@@ -44,3 +44,6 @@ A capa usa só o índice do zip e o começo do arquivo. O download vem em blocos
 
 ## 2026-12-29: conflito de progresso
 Vale a leitura mais recente, mesmo em uma página anterior. Abrir uma HQ não conta como leitura, só virar a página. "Não lida" fica registrada, para outro aparelho não trazer o progresso de volta. A regra depende do relógio dos aparelhos: um relógio muito errado pode fazer a página errada vencer.
+
+## 2026-12-29: login por redirecionamento, sem pop-up
+A janela da biblioteca do Google não abriu no navegador do dono, mesmo com pop-ups permitidos. O login passou a usar a própria aba: o app vai ao Google e volta com o token no fragmento do endereço, que é conferido com `state` e apagado na hora. O Google desaconselha chamar esse endpoint diretamente e recomenda o fluxo com código, que exige um servidor para guardar o segredo. Para um app de um usuário só e sem backend, a troca foi aceita. Se um dia houver uma função na Vercel, o fluxo com código também acaba com a reconexão a cada hora.

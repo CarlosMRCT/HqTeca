@@ -10,6 +10,7 @@ coverage/
 !.env.example
 .vercel/
 client_secret*.json
+tests/fixtures/
 *.cbz
 *.cbr
 .DS_Store

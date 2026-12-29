@@ -8,7 +8,7 @@ export default defineConfig({
       registerType: 'prompt',
       // Icons already match globPatterns below.
       includeManifestIcons: false,
-      injectRegister: 'script-defer',
+      injectRegister: null,
       manifest: {
         id: '/',
         name: 'Gibiteca',
@@ -18,8 +18,8 @@ export default defineConfig({
         start_url: '/',
         scope: '/',
         display: 'standalone',
-        background_color: '#16181d',
-        theme_color: '#16181d',
+        background_color: '#17307f',
+        theme_color: '#ffd21f',
         icons: [
           { src: '/icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: '/icon-512.png', sizes: '512x512', type: 'image/png' },
@@ -28,7 +28,7 @@ export default defineConfig({
       },
       workbox: {
         // App files only. Do not add runtimeCaching: Google responses must never be cached.
-        globPatterns: ['**/*.{html,js,css,svg,png}'],
+        globPatterns: ['**/*.{html,js,css,svg,png,woff2,cbz}'],
         cleanupOutdatedCaches: true,
       },
     }),

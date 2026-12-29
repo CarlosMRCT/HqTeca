@@ -1,0 +1,41 @@
+# Gibiteca
+
+Leitor pessoal de HQs em CBZ. PWA para um único usuário (o dono), usado no Android (Chrome) e no PC. As HQs ficam em uma pasta do Google Drive do dono. Também é projeto de portfólio de QA: testes e documentação de testes contam tanto quanto o código.
+
+## Stack
+- TypeScript em modo strict e Vite, sem framework de interface. Node em versão LTS.
+- vite-plugin-pwa (instalação e service worker), @zip.js/zip.js (ler CBZ, inclusive por partes), idb (IndexedDB).
+- Vitest (regras) e Playwright (fluxos).
+- Sem backend. Google Identity Services (token model) e Drive API v3 por fetch, sem o SDK gapi.
+- Hospedagem estática na Vercel, plano Hobby.
+- Use a versão estável atual de cada pacote e confira a compatibilidade entre eles antes de instalar. Não adicione outras dependências sem justificar.
+
+## Escopo do MVP
+- Abrir CBZ do aparelho e do Google Drive.
+- Biblioteca com capas.
+- Leitor de uma página por vez, com zoom, toque e teclado.
+- Progresso sincronizado entre aparelhos.
+- HQ baixada disponível offline.
+- Fora do MVP (não implementar sem pedido): CBR, PDF, coleções, ordem de leitura, listas, estatísticas, página dupla, leitura da direita para a esquerda.
+
+## Arquitetura
+- src/core/: regras puras, sem DOM, rede ou IndexedDB (ordenação de páginas, validação do CBZ, navegação, mesclagem de progresso). Tudo aqui tem teste unitário.
+- src/data/: IndexedDB, leitura do zip, autenticação e cliente do Drive, atrás de interfaces que os testes possam substituir.
+- src/ui/: telas e componentes.
+- docs/test-cases/: test cases documentados. docs/decisions.md: decisões técnicas, com data e motivo.
+
+## Regras
+- Uma HQ já baixada sempre abre sem internet e sem login. Falha do Google nunca bloqueia a leitura.
+- O app nunca altera nem apaga arquivos do Drive do dono. A única escrita permitida é o progresso, na appDataFolder.
+- Token do Google nunca vai para log, URL, IndexedDB ou repositório. O client secret não é usado e não pode ser commitado.
+- O service worker guarda só os arquivos do app, nunca respostas do Google.
+- HQs têm centenas de MB: não carregue todas as páginas na memória. Mantenha a atual e as vizinhas, e libere as object URLs das demais.
+- Nenhuma HQ de terceiros no repositório. Os testes usam CBZ gerados por script.
+
+## Convenções
+- Interface em português brasileiro. Código, nomes de arquivos e commits em inglês. Documentação em português.
+- Responda em português brasileiro, sem travessão.
+- Alvos de toque com pelo menos 44 px, foco visível no teclado e botões com nome acessível.
+- Antes de cada commit: npm run typecheck, npm test, npm run build e, se houver mudança de fluxo, npm run test:e2e.
+- Não crie workflows do GitHub Actions sem pedido.
+- Commits pequenos e descritivos. Ao final, diga em poucas linhas o que devo testar.

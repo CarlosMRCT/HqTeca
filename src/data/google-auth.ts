@@ -57,6 +57,8 @@ interface Token {
 let token = readToken();
 let expiryTimer = 0;
 let script: Promise<GoogleOAuth> | undefined;
+/** Set once the script is loaded, so the window can open in the same instant as the tap. */
+let loaded: GoogleOAuth | undefined;
 const listeners = new Set<() => void>();
 
 /** Session storage only: the token survives a reload and is gone when the tab closes. */
@@ -136,6 +138,7 @@ export function prepareSignIn(): Promise<GoogleOAuth> {
     tag.async = true;
     tag.onload = () => {
       const oauth = window.google?.accounts?.oauth2;
+      loaded = oauth;
       if (oauth) resolve(oauth);
       else reject(new Error('Google script without OAuth'));
     };
@@ -153,12 +156,18 @@ export function prepareSignIn(): Promise<GoogleOAuth> {
 
 /** Opens the Google window. Must be called from a tap or click. */
 export async function connect(): Promise<void> {
-  let oauth: GoogleOAuth;
-  try {
-    oauth = await prepareSignIn();
-  } catch {
-    throw new ConnectError('O Google não respondeu. Confira a internet e tente de novo.');
+  if (!loaded) {
+    try {
+      await prepareSignIn();
+    } catch {
+      throw new ConnectError('O Google não respondeu. Confira a internet e tente de novo.');
+    }
+    // Too long after the tap, the browser would block the window.
+    if (navigator.userActivation && !navigator.userActivation.isActive) {
+      throw new ConnectError('O Google demorou para responder, mas já está pronto. Toque de novo para conectar.');
+    }
   }
+  const oauth = loaded!;
   const response = await new Promise<TokenResponse>((resolve, reject) => {
     oauth
       .initTokenClient({
@@ -171,7 +180,7 @@ export async function connect(): Promise<void> {
           reject(
             new ConnectError(
               error.type === 'popup_failed_to_open'
-                ? 'O navegador bloqueou a janela do Google. Permita janelas para este site e tente de novo.'
+                ? 'O navegador bloqueou a janela do Google. Clique no aviso de pop-up bloqueado, na barra de endereço, permita para este site e tente de novo.'
                 : 'A janela do Google foi fechada antes do fim. Tente de novo.',
             ),
           );

@@ -1,8 +1,6 @@
 node_modules/
 dist/
 dev-dist/
-test-results/
-playwright-report/
 coverage/
 *.local
 .env
@@ -11,5 +9,6 @@ coverage/
 .vercel/
 client_secret*.json
 *.cbz
+!public/como-ler.cbz
 *.cbr
 .DS_Store

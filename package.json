@@ -12,15 +12,19 @@
     "preview": "vite preview",
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.core.json && tsc -p tsconfig.node.json",
     "test": "vitest run",
-    "test:watch": "vitest",
-    "test:e2e": "npm run build && playwright test"
+    "test:watch": "vitest"
   },
   "devDependencies": {
-    "@playwright/test": "^1.66.1",
     "@types/node": "^24.19.5",
     "typescript": "^7.1.2",
     "vite": "^8.4.6",
     "vite-plugin-pwa": "^2.0.0",
     "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@fontsource-variable/sofia-sans-semi-condensed": "^6.0.0",
+    "@fontsource/bowlby-one": "^6.0.0",
+    "@zip.js/zip.js": "^2.31.0",
+    "idb": "^8.0.4"
   }
 }

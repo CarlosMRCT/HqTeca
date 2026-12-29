@@ -1,38 +1,25 @@
 # Gibiteca
 
-Leitor pessoal de HQs em CBZ. É um PWA para um único usuário, com as HQs guardadas no Google Drive do dono. Também é um projeto de portfólio de QA.
+Leitor pessoal de HQs em CBZ, para celular e PC. Funciona no navegador, pelo link, sem instalar nada.
 
-**Estado atual:** base do projeto. O app instala e abre offline, mas ainda não lê HQs.
+**Estado atual:** abre CBZ do aparelho, com biblioteca, capas, zoom, ponto de leitura e uso sem internet. A conexão com o Google Drive é a próxima etapa.
 
-## Como rodar
+## O que faz
 
-Requer Node 24 (veja `.nvmrc`); o Node 22.12 ou superior da linha 22 também funciona.
+- Guarda as HQs escolhidas no próprio aparelho. Nenhum arquivo é enviado a um servidor.
+- Celular: toque nas laterais ou deslize para virar a página, toque no meio para ver os controles, pinça ou dois toques para dar zoom.
+- PC: setas, espaço, Home e End navegam; `+`, `-` e `0` controlam o zoom; `F` abre a tela cheia; `Esc` volta.
+- Avisa com clareza quando o arquivo é RAR, está danificado, tem senha ou não tem imagens.
 
-```bash
-npm install
-npx playwright install chromium
-npm run dev
-```
+## Desenvolvimento
 
-O service worker só existe no build de produção. Para testar instalação e uso offline:
-
-```bash
-npm run build
-npm run preview
-```
-
-## Scripts
+Requer Node 24 (ou 22.12 em diante).
 
 | Comando | O que faz |
 | --- | --- |
-| `npm run typecheck` | Verifica os tipos do app, de `src/core` (sem DOM) e dos testes |
+| `npm run dev` | Abre o app em modo de desenvolvimento |
+| `npm run typecheck` | Verifica os tipos |
 | `npm test` | Testes unitários (Vitest) |
-| `npm run build` | Gera o build de produção em `dist/` |
-| `npm run test:e2e` | Gera o build e roda os testes de fluxo (Playwright) |
+| `npm run build` | Gera o build em `dist/` |
 
-Para usar um Chromium já instalado nos testes de fluxo, defina `PLAYWRIGHT_CHROMIUM_PATH` com o caminho do executável.
-
-## Documentação
-
-- [Test cases](docs/test-cases/)
-- [Decisões técnicas](docs/decisions.md)
+Decisões técnicas em [docs/decisions.md](docs/decisions.md).

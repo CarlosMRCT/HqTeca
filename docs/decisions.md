@@ -12,8 +12,17 @@ O precache inclui apenas o resultado do build, e não há `runtimeCaching`. Assi
 ## 2026-12-29: `src/core` verificado sem DOM
 O `tsconfig.core.json` compila `src/core` sem os tipos do DOM e do Node. Usar `document`, `fetch` ou `indexedDB` ali quebra o `npm run typecheck`.
 
-## 2026-12-29: testes de fluxo no build de produção
-O Playwright roda sobre `vite preview`, porque o service worker só existe no build. Os projetos `desktop` e `android` usam Chromium; `android` é emulação de tela e toque, e não substitui o teste em um aparelho real.
+## 2026-12-29: sem Playwright e sem instalação
+O dono não quer instalar ferramentas para usar ou acompanhar o projeto. O Playwright e os testes de fluxo saíram do repositório. O app é usado pelo link publicado na Vercel, que também gera o build. As regras continuam cobertas por testes unitários.
+
+## 2026-12-29: HQs do aparelho ficam guardadas no app
+O arquivo escolhido é copiado para o IndexedDB, para abrir pela biblioteca sem escolher de novo e sem internet. O custo é ocupar espaço em dobro enquanto o original existir. A HQ é identificada por nome e tamanho.
+
+## 2026-12-29: seletor de arquivos sem filtro
+O Android não conhece o tipo `.cbz` e poderia deixar os arquivos bloqueados no seletor. O app aceita qualquer arquivo e confere os primeiros bytes.
+
+## 2026-12-29: gibi de exemplo
+`public/como-ler.cbz` é uma HQ original de 5 páginas que ensina os gestos. Serve também para testar o app sem ter um CBZ à mão.
 
 ## 2026-12-29: ordenação natural das páginas
 As páginas são ordenadas pasta por pasta, comparando números pelo valor (`2.jpg` antes de `10.jpg`) e sem diferenciar maiúsculas de minúsculas.

@@ -1,5 +1,5 @@
 {
-  // DOM types are needed by the callbacks Playwright runs in the page.
+  // DOM types are needed because the tests import src/data.
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
     "lib": ["ES2023", "DOM", "DOM.Iterable"],

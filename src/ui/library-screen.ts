@@ -1,0 +1,17 @@
+export function createLibraryScreen(): DocumentFragment {
+  const header = document.createElement('header');
+  const title = document.createElement('h1');
+  title.textContent = 'Gibiteca';
+  header.append(title);
+
+  const main = document.createElement('main');
+  const emptyTitle = document.createElement('h2');
+  emptyTitle.textContent = 'Sua biblioteca está vazia';
+  const emptyText = document.createElement('p');
+  emptyText.textContent = 'A abertura de arquivos CBZ ainda não está disponível nesta versão.';
+  main.append(emptyTitle, emptyText);
+
+  const screen = document.createDocumentFragment();
+  screen.append(header, main);
+  return screen;
+}

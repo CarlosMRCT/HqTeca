@@ -1,0 +1,9 @@
+{
+  // DOM types are needed by the callbacks Playwright runs in the page.
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": ["node"]
+  },
+  "include": ["*.config.ts", "tests"]
+}

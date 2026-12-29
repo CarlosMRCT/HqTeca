@@ -1,4 +1,4 @@
-import { BlobReader, BlobWriter, ZipReader, configure, type FileEntry } from '@zip.js/zip.js';
+import { BlobReader, BlobWriter, Reader, ZipReader, configure, type FileEntry } from '@zip.js/zip.js';
 import { CbzError, detectFormat, selectPages } from '../core/cbz';
 
 // Pages are extracted one at a time, so workers would add files to the build without a gain.
@@ -22,13 +22,35 @@ export interface Comic {
   close(): Promise<void>;
 }
 
+/** A file that is read in parts, such as one that is still in the Drive. */
+export interface ByteSource {
+  readonly size: number;
+  read(offset: number, length: number): Promise<Uint8Array>;
+}
+
+class SourceReader extends Reader<ByteSource> {
+  readonly #source: ByteSource;
+
+  constructor(source: ByteSource) {
+    super(source);
+    this.#source = source;
+    this.size = source.size;
+  }
+
+  override readUint8Array(offset: number, length: number): Promise<Uint8Array> {
+    return this.#source.read(offset, length);
+  }
+}
+
 /** Opens a CBZ reading only its index. Pages are extracted on demand. */
-export async function openCbz(file: Blob): Promise<Comic> {
-  const format = detectFormat(new Uint8Array(await file.slice(0, 8).arrayBuffer()));
+export async function openCbz(file: Blob | ByteSource): Promise<Comic> {
+  const isBlob = file instanceof Blob;
+  const head = isBlob ? new Uint8Array(await file.slice(0, 8).arrayBuffer()) : await file.read(0, 8);
+  const format = detectFormat(head);
   if (format === 'rar') throw new CbzError('rar');
   if (format === 'unknown') throw new CbzError('not-zip');
 
-  const zip = new ZipReader(new BlobReader(file));
+  const zip = new ZipReader(isBlob ? new BlobReader(file) : new SourceReader(file));
   const entries = new Map<string, FileEntry>();
   try {
     for (const entry of await zip.getEntries()) {

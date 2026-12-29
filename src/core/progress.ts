@@ -5,6 +5,8 @@ export interface Progress {
   finished: boolean;
   /** Epoch milliseconds of the last reading. */
   readAt: number;
+  /** Marked as unread. Kept as a record, so that another device does not bring the progress back. */
+  cleared?: true;
 }
 
 export function clampPage(page: number, total: number): number {

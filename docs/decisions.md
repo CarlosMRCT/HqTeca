@@ -29,3 +29,18 @@ As páginas são ordenadas pasta por pasta, comparando números pelo valor (`2.j
 
 ## 2026-12-29: alertas do `npm audit` aceitos
 Há 4 alertas moderados em `glob` e `minimatch`, trazidos por `vite-plugin-pwa` via `workbox-build`. Esses pacotes rodam só no build e não vão para o app. A correção sugerida pelo npm é voltar o `vite-plugin-pwa` para a 1.1.0, e por isso não foi aplicada. Reavaliar quando o Workbox for atualizado.
+
+## 2026-12-29: nome HQteca
+O app se chamava Gibiteca. O banco local continua com o nome interno `gibiteca`, porque renomeá-lo esconderia as HQs já guardadas. O endereço antigo segue no ar com um aviso, já que os dados do navegador ficam presos ao endereço.
+
+## 2026-12-29: permissões do Google Drive
+O app pede `drive.readonly` e `drive.appdata`. A opção mais restrita, `drive.file`, não dá acesso aos arquivos dentro de uma pasta escolhida. A única escrita é o `progress.json` na appDataFolder, que é oculta e exclusiva do app.
+
+## 2026-12-29: login do Google
+Sem servidor não há renovação automática: o acesso dura cerca de 1 hora e volta com um toque em "Reconectar". O token fica na sessão da aba. HQs baixadas nunca dependem dele. Ainda não verificado com uma conta real: se o modo Personal do Google aceita `drive.readonly`, e o comportamento no Android.
+
+## 2026-12-29: leitura e download por partes
+A capa usa só o índice do zip e o começo do arquivo. O download vem em blocos de 4 MB e continua de onde parou após uma queda ou login expirado. Se o servidor ignorar o pedido de partes, o arquivo é baixado inteiro.
+
+## 2026-12-29: conflito de progresso
+Vale a leitura mais recente, mesmo em uma página anterior. Abrir uma HQ não conta como leitura, só virar a página. "Não lida" fica registrada, para outro aparelho não trazer o progresso de volta. A regra depende do relógio dos aparelhos: um relógio muito errado pode fazer a página errada vencer.

@@ -1,4 +1,4 @@
-# Gibiteca
+# HQteca
 
 Leitor pessoal de HQs em CBZ. PWA para um único usuário (o dono), usado no Android (Chrome) e no PC. As HQs ficam em uma pasta do Google Drive do dono. Também é projeto de portfólio de QA: testes e documentação de testes contam tanto quanto o código.
 

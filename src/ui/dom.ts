@@ -25,6 +25,7 @@ const ICONS = {
   more: 'M5 12h.01M12 12h.01M19 12h.01',
   fitWidth: 'M3 5v14M21 5v14M7 12h10M10 9l-3 3 3 3M14 9l3 3-3 3',
   fitPage: 'M5 3h14v18H5zM12 7v10M9.5 9.5L12 7l2.5 2.5M9.5 14.5L12 17l2.5-2.5',
+  cloud: 'M7 18a4 4 0 0 1-.5-7.97A6 6 0 0 1 18 11.5a3.3 3.3 0 0 1-.5 6.5z',
   fullscreen: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',
 } as const;
 

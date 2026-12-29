@@ -8,7 +8,7 @@ export function setUpUpdates(): void {
       const notice = el(
         'div',
         { class: 'update-notice', role: 'status' },
-        el('p', {}, 'Há uma versão nova da Gibiteca.'),
+        el('p', {}, 'Há uma versão nova da HQteca.'),
         el('button', { class: 'button-plain', type: 'button', onclick: () => notice.remove() }, 'Depois'),
         el('button', { class: 'button', type: 'button', onclick: () => void update(true) }, 'Atualizar'),
       );

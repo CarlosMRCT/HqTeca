@@ -1,5 +1,6 @@
 import { CbzError } from '../core/cbz';
 import { clampPage, recordPage, type Progress } from '../core/progress';
+import { newerElsewhere } from '../core/sync';
 import {
   clampView,
   fitPage,
@@ -13,14 +14,17 @@ import {
 } from '../core/view';
 import { openCbz, type Comic } from '../data/cbz-reader';
 import { getComic, saveProgress } from '../data/library';
+import { syncProgress } from '../data/progress-sync';
 import { el, icon, setThemeColor } from './dom';
+import { createDownloadPanel } from './download-panel';
 import type { Screen } from './library-screen';
 
-const FIT_KEY = 'gibiteca.fit';
+const FIT_KEY = 'hqteca.fit';
 const TAP_DISTANCE = 8;
 const DOUBLE_TAP_MS = 260;
 const DOUBLE_TAP_SCALE = 2.5;
 const INTRO_MS = 3000;
+const SYNC_MS = 30_000;
 
 interface Slide {
   element: HTMLElement;
@@ -54,6 +58,10 @@ export function createReaderScreen(id: string, close: () => void): Screen {
   let current = 0;
   let fit = readFit();
   let destroyed = false;
+  /** Drive file id, for comics whose progress is shared between devices. */
+  let sharedId: string | undefined;
+  let hasUnsentProgress = false;
+  let panel: { destroy(): void } | undefined;
   const slides = new Map<number, Slide>();
   const listeners = new AbortController();
   const { signal } = listeners;
@@ -190,18 +198,26 @@ export function createReaderScreen(id: string, close: () => void): Screen {
     moveTrack(0, animated && isNeighbor);
     slider.value = String(current + 1);
     updateLabels();
+  }
+
+  /** Opening a comic is not reading it: only a turned page counts, so it never hides newer progress. */
+  function turnTo(page: number, animated = true): void {
+    goTo(page, animated);
+    element.querySelector('.elsewhere')?.remove();
     progress = recordPage(progress, current, total, Date.now());
+    hasUnsentProgress = true;
     void saveProgress(id, progress).catch(() => undefined);
   }
 
   function next(): void {
     if (current === total - 1) {
       moveTrack(0, true);
+      if (!progress?.finished) turnTo(current);
       showEnd();
       return;
     }
     showControls(false);
-    goTo(current + 1);
+    turnTo(current + 1);
   }
 
   function previous(): void {
@@ -210,7 +226,7 @@ export function createReaderScreen(id: string, close: () => void): Screen {
       return;
     }
     showControls(false);
-    goTo(current - 1);
+    turnTo(current - 1);
   }
 
   function showEnd(): void {
@@ -230,7 +246,7 @@ export function createReaderScreen(id: string, close: () => void): Screen {
             type: 'button',
             onclick: () => {
               dialog.close();
-              goTo(0, false);
+              turnTo(0, false);
             },
           },
           'Ler de novo',
@@ -330,6 +346,7 @@ export function createReaderScreen(id: string, close: () => void): Screen {
   }
 
   function onPointerDown(event: PointerEvent): void {
+    // Before the pages open, the stage only holds panels with buttons.
     if (total === 0 || (event.pointerType === 'mouse' && event.button !== 0)) return;
     stopInertia();
     stage.setPointerCapture(event.pointerId);
@@ -456,7 +473,7 @@ export function createReaderScreen(id: string, close: () => void): Screen {
 
   for (const bar of [topBar, bottomBar]) bar.addEventListener('pointerdown', () => clearTimeout(intro));
   slider.addEventListener('input', () => updateLabels(Number(slider.value) - 1));
-  slider.addEventListener('change', () => goTo(Number(slider.value) - 1, false));
+  slider.addEventListener('change', () => turnTo(Number(slider.value) - 1, false));
 
   // Keyboard
 
@@ -473,8 +490,8 @@ export function createReaderScreen(id: string, close: () => void): Screen {
     PageDown: next,
     PageUp: previous,
     ' ': next,
-    Home: () => goTo(0, false),
-    End: () => goTo(total - 1, false),
+    Home: () => turnTo(0, false),
+    End: () => turnTo(total - 1, false),
     '+': () => zoomBy(1.25),
     '=': () => zoomBy(1.25),
     '-': () => zoomBy(0.8),
@@ -516,13 +533,38 @@ export function createReaderScreen(id: string, close: () => void): Screen {
     stage.replaceChildren(
       el(
         'div',
-        { class: 'reader-problem', role: 'alert' },
+        { class: 'reader-panel', role: 'alert' },
         el('p', {}, message),
-        el('button', { class: 'button', type: 'button', onclick: () => close() }, 'Voltar à biblioteca'),
+        el(
+          'div',
+          { class: 'panel-actions' },
+          el('button', { class: 'button', type: 'button', onclick: () => close() }, 'Voltar à biblioteca'),
+        ),
       ),
     );
     bottomBar.hidden = true;
     fitButton.hidden = true;
+  }
+
+  async function sync(): Promise<void> {
+    if (!sharedId) return;
+    hasUnsentProgress = false;
+    const known = progress;
+    const remote = await syncProgress();
+    const elsewhere = newerElsewhere(known, remote?.[sharedId], current);
+    if (!destroyed && total > 0 && elsewhere && elsewhere.page < total) offerPage(elsewhere);
+  }
+
+  function offerPage(elsewhere: Progress): void {
+    element.querySelector('.elsewhere')?.remove();
+    const offer = el(
+      'div',
+      { class: 'elsewhere', role: 'status' },
+      el('p', {}, `Em outro aparelho, você parou na página ${elsewhere.page + 1}.`),
+      el('button', { class: 'button-plain', type: 'button', onclick: () => offer.remove() }, 'Ficar aqui'),
+      el('button', { class: 'button', type: 'button', onclick: () => turnTo(elsewhere.page, false) }, 'Ir para lá'),
+    );
+    element.append(offer);
   }
 
   async function open(): Promise<void> {
@@ -534,7 +576,26 @@ export function createReaderScreen(id: string, close: () => void): Screen {
         return;
       }
       title.textContent = saved.record.title;
-      document.title = `${saved.record.title} | Gibiteca`;
+      document.title = `${saved.record.title} | HQteca`;
+      sharedId = saved.record.drive?.fileId;
+      if (!saved.file) {
+        const download = createDownloadPanel(
+          saved.record,
+          () => {
+            download.element.remove();
+            panel = undefined;
+            bottomBar.hidden = false;
+            fitButton.hidden = false;
+            void open();
+          },
+          close,
+        );
+        panel = download;
+        stage.append(download.element);
+        bottomBar.hidden = true;
+        fitButton.hidden = true;
+        return;
+      }
       const opened = await openCbz(saved.file);
       if (destroyed) {
         void opened.close();
@@ -547,6 +608,7 @@ export function createReaderScreen(id: string, close: () => void): Screen {
       slider.disabled = total === 1;
       // Opening a finished comic starts it again.
       goTo(progress && !progress.finished ? progress.page : 0, false);
+      void sync();
       // The controls introduce themselves and then uncover the page, unless they are in use.
       intro = window.setTimeout(() => {
         if (!topBar.contains(document.activeElement) && !bottomBar.contains(document.activeElement)) showControls(false);
@@ -557,6 +619,12 @@ export function createReaderScreen(id: string, close: () => void): Screen {
     }
   }
 
+  const syncTimer = window.setInterval(() => {
+    if (hasUnsentProgress) void sync();
+  }, SYNC_MS);
+  // Leaving the app sends the page, and coming back checks what was read elsewhere.
+  document.addEventListener('visibilitychange', () => void sync(), { signal });
+
   updateFitButton();
   showControls(true);
   void open();
@@ -565,6 +633,8 @@ export function createReaderScreen(id: string, close: () => void): Screen {
     element,
     destroy() {
       destroyed = true;
+      clearInterval(syncTimer);
+      panel?.destroy();
       listeners.abort();
       stopInertia();
       clearTimeout(intro);

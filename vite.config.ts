@@ -11,8 +11,8 @@ export default defineConfig({
       injectRegister: null,
       manifest: {
         id: '/',
-        name: 'Gibiteca',
-        short_name: 'Gibiteca',
+        name: 'HQteca',
+        short_name: 'HQteca',
         description: 'Leitor pessoal de HQs em CBZ',
         lang: 'pt-BR',
         start_url: '/',

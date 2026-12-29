@@ -16,7 +16,7 @@ export function selectPages(entryPaths: readonly string[]): string[] {
 export type CbzErrorKind = 'rar' | 'not-zip' | 'corrupted' | 'no-pages' | 'encrypted';
 
 const MESSAGES: Record<CbzErrorKind, string> = {
-  rar: 'É um arquivo RAR (CBR). A Gibiteca só abre CBZ: converta o arquivo e adicione de novo.',
+  rar: 'É um arquivo RAR (CBR). A HQteca só abre CBZ: converta o arquivo e adicione de novo.',
   'not-zip': 'Não é um CBZ. Escolha um arquivo .cbz ou .zip com as páginas em imagem.',
   corrupted: 'O arquivo está incompleto ou danificado. Baixe ou copie de novo e tente outra vez.',
   'no-pages': 'O arquivo abriu, mas não tem nenhuma imagem dentro.',
@@ -31,6 +31,15 @@ export class CbzError extends Error {
     this.name = 'CbzError';
     this.kind = kind;
   }
+}
+
+/** Comics that exist in the Drive folder but cannot be opened. */
+export function isUnsupportedComic(fileName: string): boolean {
+  return /\.(cbr|rar)$/i.test(fileName);
+}
+
+export function isCbz(fileName: string): boolean {
+  return /\.cbz$/i.test(fileName);
 }
 
 /** Looks at the first bytes, because the extension of a comic file is often wrong. */
